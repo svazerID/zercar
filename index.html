@@ -2177,11 +2177,13 @@ var paintM=new THREE.MeshPhysicalMaterial({
  color:PAINTS[S.paint].hex,roughness:0.34,metalness:0.42,
  clearcoat:0.9,clearcoatRoughness:0.16,
  bumpMap:TEX.flake,bumpScale:0.05,envMapIntensity:1.15});
-/* Texture-shader livery (MW M3 GTR homage): royal-blue diagonal slash,
-   blue fenders/upper door/rear quarter/rear bumper, silver hood centre,
-   trunk centre, roof and front bumper, thin white pinstripes. Computed
-   from car-local position+normal so diagonal edges stay smooth at any
-   resolution; base colour follows the selected paint. */
+/* Texture-shader livery (NFS Most Wanted M3 GTR): Platinum Silver base,
+   Le Mans Blue front fenders with an upper-door wedge, a parallel blue
+   slash across the door, blue rear quarters/rear bumper, silver roof,
+   pillars and trunk centre panel, asymmetric blue right hood wedge and
+   right kidney surround, thin white pinstripes. Computed from car-local
+   position+normal so diagonal edges stay smooth at any resolution; base
+   colour follows the selected paint. */
 var paintShader=null;
 paintM.onBeforeCompile=function(shader){
  shader.uniforms.uStripe={value:new THREE.Color(0x1448b8)};
@@ -2190,47 +2192,60 @@ paintM.onBeforeCompile=function(shader){
   .replace("#include <common>","#include <common>\nvarying vec3 vLivPos; varying vec3 vLivNor;")
   .replace("#include <begin_vertex>","#include <begin_vertex>\nvLivPos=position; vLivNor=normal;");
  shader.fragmentShader=shader.fragmentShader
-  .replace("#include <common>","#include <common>\nvarying vec3 vLivPos; varying vec3 vLivNor; uniform vec3 uStripe;")
+  .replace("#include <common>",`#include <common>
+varying vec3 vLivPos; varying vec3 vLivNor; uniform vec3 uStripe;
+float livUp(float a,float f,float x){return smoothstep(a-f,a+f,x);}
+float livDn(float a,float f,float x){return 1.0-smoothstep(a-f,a+f,x);}
+float livBand(float x,float lo,float hi,float f){return smoothstep(lo-f,lo+f,x)*(1.0-smoothstep(hi-f,hi+f,x));}
+float livLine(float x,float c,float w){return 1.0-smoothstep(w*0.5,w,abs(x-c));}`)
   .replace("#include <color_fragment>",`#include <color_fragment>
   {
    vec3 lp=vLivPos; vec3 ln=normalize(vLivNor);
-   float ax=abs(lp.x);
-   /* --- side mask --- */
-   float slashD=lp.z-(-0.95+(lp.y-0.14)*1.75);
-   float slash=smoothstep(-0.015,0.015,slashD)*smoothstep(0.455,0.425,slashD)
-     *smoothstep(0.10,0.16,lp.y)*smoothstep(0.98,0.92,lp.y);
-   float upper=smoothstep(0.80,0.84,lp.y)
-     *smoothstep(-0.55,-0.75,lp.z)*smoothstep(0.97,0.93,lp.y);
-   float fender=smoothstep(-0.95,-1.05,lp.z)*smoothstep(0.26,0.34,lp.y)*smoothstep(0.97,0.93,lp.y);
-   float rearQ=smoothstep(1.05,1.18,lp.z)*smoothstep(0.48,0.56,lp.y)*smoothstep(0.97,0.93,lp.y);
-   float rearBump=smoothstep(1.72,1.86,lp.z)*smoothstep(0.76,0.70,lp.y);
-   float skirt=smoothstep(0.72,0.86,lp.z)*smoothstep(0.34,0.28,lp.y);
-   float mSide=max(max(slash,upper),max(max(fender,rearQ),max(rearBump,skirt)));
-   mSide*=smoothstep(1.00,0.96,lp.y); /* pillars/roof stay base */
-   float pin=max(smoothstep(0.028,0.010,abs(slashD+0.012)),
-                 smoothstep(0.028,0.010,abs(slashD-0.442)))
-     *smoothstep(0.12,0.20,lp.y)*smoothstep(0.96,0.90,lp.y);
-   pin=max(pin,smoothstep(0.024,0.008,abs(lp.y-0.815))
-     *smoothstep(-0.60,-0.75,lp.z)*smoothstep(-1.35,-1.2,lp.z));
-   /* --- top mask --- */
-   float hoodSide=smoothstep(-0.75,-0.88,lp.z)*smoothstep(0.50,0.62,ax);
-   float nose=smoothstep(-1.90,-2.02,lp.z)*smoothstep(0.50,0.42,ax)*smoothstep(0.48,0.54,lp.y);
-   float trunkSide=smoothstep(1.32,1.46,lp.z)*smoothstep(0.46,0.56,ax)*smoothstep(2.02,1.94,lp.z);
-   float deckRear=smoothstep(1.94,2.06,lp.z)*smoothstep(0.34,0.44,ax)*smoothstep(1.00,0.94,lp.y);
-   float mTop=max(max(hoodSide,nose),max(trunkSide,deckRear));
-   mTop*=smoothstep(1.02,0.96,lp.y); /* roof stays base */
-   /* --- rear / front face masks --- */
-   float mRear=max(smoothstep(0.38,0.46,ax),smoothstep(0.56,0.50,lp.y));
-   float mFront=smoothstep(0.48,0.54,lp.y)*smoothstep(0.50,0.42,ax);
+   float x=lp.x; float ax=abs(x); float y=lp.y; float z=lp.z;
+   /* ---- side livery ---- */
+   float tF=z-3.6*y;
+   float frontBumper=livDn(-1.93,0.03,z)*livDn(0.60,0.04,y);
+   float mWedge=livDn(-2.28,0.015,tF)*livUp(0.20,0.04,y);
+   mWedge*=1.0-frontBumper;
+   mWedge*=1.0-smoothstep(0.80,0.86,y)*smoothstep(-0.72,-0.60,z);
+   float t=z-3.2*y;
+   float mBand=livBand(t,-0.93,-0.68,0.012)*livUp(0.12,0.04,y)*(1.0-smoothstep(0.82,0.88,y))*livUp(-1.05,0.05,z);
+   float mQuarter=livUp(1.00,0.03,z)*livUp(0.10,0.04,y)*(1.0-smoothstep(0.99,1.08,y));
+   float mSide=max(max(mWedge,mBand),mQuarter);
+   float hoodTop=smoothstep(0.55,0.75,ln.y)*(1.0-smoothstep(0.62,0.78,ax))*livDn(-0.75,0.05,z);
+   mSide*=1.0-hoodTop;
+   float pinSide=max(livLine(tF,-2.245,0.050),
+     max(livLine(t,-0.945,0.050),livLine(t,-0.665,0.050)));
+   pinSide*=livUp(0.13,0.04,y)*(1.0-smoothstep(0.80,0.86,y))*livUp(-1.05,0.05,z)*(1.0-frontBumper)*(1.0-hoodTop);
+   /* three dark slash vents on the front fender ahead of the arch */
+   float slu=z+0.5*y;
+   float sl=0.0;
+   sl=max(sl,livBand(slu,-1.505,-1.485,0.014));
+   sl=max(sl,livBand(slu,-1.460,-1.440,0.014));
+   sl=max(sl,livBand(slu,-1.415,-1.395,0.014));
+   sl*=livBand(y,0.69,0.81,0.012)*livDn(-1.55,0.03,z);
+   /* ---- top livery ---- */
+   float bx=0.02+0.55*(z+2.08);
+   float mHood=livDn(-0.79,0.03,z)*livUp(0.55,0.08,y)*livUp(bx,0.02,x)*(1.0-smoothstep(0.93,1.00,y));
+   float mHaunch=livUp(1.04,0.03,z)*(1.0-smoothstep(1.82,1.88,z))*livUp(0.50,0.03,ax)*(1.0-smoothstep(0.96,1.04,y));
+   float mDeck=livUp(1.82,0.03,z)*livUp(0.47,0.02,ax)*(1.0-smoothstep(1.04,1.10,y));
+   float mTop=max(mHood,max(mHaunch,mDeck));
+   /* ---- rear face: silver centre panel, blue corners + bumper ---- */
+   float center=livDn(0.46,0.02,ax)*livUp(0.55,0.03,y);
+   float mRear=(1.0-center)*(1.0-smoothstep(0.98,1.06,y));
+   /* ---- front face: silver bumper, blue right kidney surround ---- */
+   float mFront=livUp(0.55,0.02,y)*(1.0-smoothstep(0.95,1.02,y))*livUp(0.00,0.03,x)*(1.0-smoothstep(0.32,0.40,x));
    float wSide=abs(ln.x),wTop=max(ln.y,0.0),wRear=max(ln.z,0.0),wFront=max(-ln.z,0.0);
    float wSum=max(wSide+wTop+wRear+wFront,0.001);
    float m=(mSide*wSide+mTop*wTop+mRear*wRear+mFront*wFront)/wSum;
-   m*=1.0-smoothstep(-1.90,-2.00,lp.z)*smoothstep(0.68,0.62,lp.y); /* silver front bumper */
-   float roofBlue=smoothstep(1.10,1.18,lp.y)*smoothstep(0.50,0.40,ax)
-     *smoothstep(-0.20,-0.05,lp.z)*smoothstep(1.18,1.02,lp.z);
-   m=max(m,roofBlue*max(wTop,wSide*0.6)); /* blue roof, silver A-pillars */
    diffuseColor.rgb=mix(diffuseColor.rgb,uStripe,clamp(m,0.0,1.0));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.92,0.94,0.96),clamp(pin*wSide/wSum,0.0,1.0)*0.9);
+   float pinRear=livLine(ax,0.46,0.024)*livUp(0.60,0.03,y)*(1.0-smoothstep(0.98,1.06,y));
+   float pinDeck=livLine(ax,0.47,0.024)*livUp(1.84,0.03,z)*(1.0-smoothstep(1.04,1.10,y));
+   float pinHood=livLine(x,bx,0.028)*livDn(-0.79,0.03,z)*livUp(0.55,0.08,y)*(1.0-smoothstep(0.93,1.00,y));
+   float pin=(pinSide*wSide+pinRear*wRear+(pinDeck+pinHood)*wTop)/wSum;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.93,0.95,0.97),clamp(pin,0.0,1.0)*0.92);
+   float slashW=sl*wSide/wSum;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.025,0.03,0.035),clamp(slashW,0.0,1.0));
   }`);
 };
 TEX.flake.repeat.set(10,10);
@@ -2815,16 +2830,19 @@ function buildModelKit(){
    kit.add(darkM,new THREE.TorusGeometry(0.42,0.015,8,36,Math.PI),
     sd*1.005,0.355,wz,0,Math.PI/2,0);
   });
-  /* side skirt + copper side-exit exhaust ahead of rear wheel */
+  /* side skirt; right side only carries the copper side-exit exhaust ahead of the rear wheel */
   kit.add(paintM,rbox(0.09,0.17,1.86,0.04),sd*0.925,0.205,-0.02);
-  kit.add(copperM,rbox(0.045,0.145,0.54,0.02),sd*0.962,0.21,0.62);
-  [0.52,0.72].forEach(function(ez){
-   kit.add(darkM,new THREE.CylinderGeometry(0.042,0.042,0.07,16),sd*0.985,0.21,ez,0,0,Math.PI/2);
+  if(sd>0){
+   kit.add(copperM,rbox(0.045,0.145,0.54,0.02),sd*0.962,0.21,0.62);
+   [0.52,0.72].forEach(function(ez){
+    kit.add(darkM,new THREE.CylinderGeometry(0.042,0.042,0.07,16),sd*0.985,0.21,ez,0,0,Math.PI/2);
+   });
+  }
+  /* fender mesh vent behind front wheel, flush with the body side */
+  kit.add(darkM,rbox(0.03,0.075,0.26,0.012),sd*0.862,0.655,-0.86);
+  [0.675,0.655,0.635].forEach(function(vy){
+   kit.add(chromeM,new THREE.BoxGeometry(0.016,0.012,0.22),sd*0.879,vy,-0.86);
   });
-  /* fender vent behind front wheel */
-  kit.add(darkM,rbox(0.035,0.095,0.36,0.02),sd*0.95,0.72,-0.80);
-  kit.add(chromeM,new THREE.BoxGeometry(0.02,0.02,0.3),sd*0.965,0.74,-0.80);
-  kit.add(chromeM,new THREE.BoxGeometry(0.02,0.02,0.3),sd*0.965,0.70,-0.80);
   /* kidney grilles: chrome frame, dark slats, no roundel */
   kit.add(chromeM,rbox(0.30,0.20,0.05,0.07),sd*0.17,0.63,-2.045,0.12,0,0);
   kit.add(M.grille,rbox(0.24,0.15,0.06,0.055),sd*0.17,0.63,-2.055,0.12,0,0);
@@ -2832,20 +2850,51 @@ function buildModelKit(){
    kit.add(chromeM,new THREE.BoxGeometry(0.016,0.135,0.02),sd*0.17+kb*0.044,0.63,-2.09,0.12,0,0);
   /* front side intakes */
   kit.add(M.grille,rbox(0.34,0.16,0.07,0.04),sd*0.74,0.33,-2.13,0.05,-sd*0.35,0);
-  /* rear bumper mesh vents */
-  kit.add(M.grille,rbox(0.42,0.12,0.05,0.02),sd*0.58,0.30,2.415);
+  /* rear bumper mesh vents: low centre pair + vertical corner grilles */
+  kit.add(M.grille,rbox(0.34,0.10,0.04,0.02),sd*0.50,0.30,2.392);
+  kit.add(M.grille,rbox(0.09,0.22,0.05,0.02),sd*0.70,0.36,2.372);
  });
  /* front splitter + wide trapezoid intake (silver bumper per reference) */
  kit.add(paintM,rbox(1.88,0.07,0.34,0.03),0,0.16,-2.08);
  kit.add(carbonM,rbox(1.90,0.04,0.24,0.02),0,0.115,-2.16);
  kit.add(M.grille,rbox(1.18,0.21,0.07,0.04),0,0.34,-2.15,0.05,0,0);
- /* rear plate, reflector, valance */
+ /* BMW roundels (trunk lid + hood nose) */
+ TEX.roundel=canvasTex(256,256,function(x,w,h){
+  var c=w/2;
+  x.clearRect(0,0,w,h);
+  x.beginPath();x.arc(c,c,124,0,Math.PI*2);x.fillStyle="#0c0d0f";x.fill();
+  x.beginPath();x.arc(c,c,115,0,Math.PI*2);x.fillStyle="#cdd3da";x.fill();
+  x.beginPath();x.arc(c,c,108,0,Math.PI*2);x.fillStyle="#0e1013";x.fill();
+  var q=86;
+  x.save();x.beginPath();x.arc(c,c,q,0,Math.PI*2);x.clip();
+  x.fillStyle="#1f7ae0";x.fillRect(c-q,c-q,q,q);x.fillRect(c,c,q,q);
+  x.fillStyle="#f4f6f8";x.fillRect(c,c-q,q,q);x.fillRect(c-q,c,q,q);
+  x.restore();
+  x.strokeStyle="#121417";x.lineWidth=5;x.beginPath();x.arc(c,c,q,0,Math.PI*2);x.stroke();
+  x.fillStyle="#eef1f4";x.font="bold 24px Arial, sans-serif";x.textAlign="center";
+  x.fillText("B M W",c,50);
+ });
+ TEX.roundel.wrapS=TEX.roundel.wrapT=THREE.ClampToEdgeWrapping;
+ var roundelM=std({map:TEX.roundel,roughness:0.3,metalness:0.35,envMapIntensity:1.2});
+ kit.add(roundelM,new THREE.CircleGeometry(0.055,28),0,0.868,2.344);
+ kit.add(roundelM,new THREE.CircleGeometry(0.05,28),0.035,0.772,-1.985,-1.84,0,0);
+ /* hood louver vent on the silver side near the cowl */
+ kit.add(M.grille,rbox(0.42,0.02,0.22,0.014),0.08,0.905,-0.94,0.06,0,0);
+ [-0.075,0.025,0.125,0.225].forEach(function(vx){
+  kit.add(paintM,rbox(0.032,0.026,0.24,0.008),vx,0.916,-0.94,0.06,0,0);
+ });
+ /* rear plate, reflector, valance, diffuser fins */
  var plateM=std({map:TEX.plate,roughness:0.5,envMapIntensity:0.5});
- kit.add(darkM,rbox(0.52,0.25,0.04,0.02),0,0.73,2.38,-0.06,0,0);
- kit.add(plateM,new THREE.BoxGeometry(0.44,0.19,0.03),0,0.73,2.40);
- kit.add(M.redCaliper,new THREE.BoxGeometry(0.30,0.025,0.03),0,0.545,2.43);
+ kit.add(darkM,rbox(0.50,0.24,0.03,0.02),0,0.715,2.348);
+ kit.add(plateM,new THREE.BoxGeometry(0.44,0.19,0.02),0,0.715,2.366);
+ kit.add(M.redCaliper,new THREE.BoxGeometry(0.26,0.022,0.02),0,0.575,2.36);
  kit.add(carbonM,rbox(1.70,0.10,0.22,0.03),0,0.17,2.28);
+ [-0.42,-0.21,0,0.21,0.42].forEach(function(fx){
+  kit.add(carbonM,new THREE.BoxGeometry(0.018,0.11,0.20),fx,0.125,2.30);
+ });
  kit.add(darkM,new THREE.BoxGeometry(1.55,0.08,4.2),0,0.15,0.08);
+ /* red front tow strap */
+ kit.add(M.redCaliper,rbox(0.14,0.022,0.06,0.012),0.54,0.56,-2.14);
  /* GT wing: silver blade at roof height, black endplates */
  var wingShape=new THREE.Shape();
  wingShape.moveTo(-0.22,0);
