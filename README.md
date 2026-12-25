@@ -3,6 +3,18 @@
 Game mengemudi 3D bertema Jepang yang berjalan penuh di browser — satu file
 `index.html` mandiri (Three.js, aset prosedural, tanpa build step).
 
+## Fitur dunia
+
+- Lintasan sirkuit tertutup dengan valley, gunung, sakura, torii, dan danau.
+- Trafik NPC dua arah (setir kiri) dengan tabrakan fisik, 8 mobil beragam.
+- Burung yang berputar di lelangit, awan bergerak, asap drift, debu off-road,
+  dan bekas ban di aspal.
+- Fisika arcade dengan gearbox otomatis 6 percepatan, engine braking, grip
+  berbeda di rumput, dan nitro.
+- HUD: tachometer SVG, indikator gigi, speedometer km/h, bar nitro, minimap.
+- Post-processing HDR: bloom, color grading sinematik, vignette (Quality High/Medium),
+  plus audio mesin prosedural (3 osilator, angin, decit ban, rumble).
+
 ## Mode
 
 - **Free Drive** — menjelajahi ZerCar Valley bebas tanpa timer/skor.
