@@ -34,3 +34,9 @@ Lalu buka `http://localhost:8000`.
 Kode dan aset prosedural orisinal. Audit fitur menyeluruh (mode, garage,
 settings, kontrol sentuh, HUD, audio) lolos dengan defect yang ditemukan
 sudah diperbaiki.
+
+## Kredit model mobil
+
+Car model: "BMW M3 E46" by BRIKKER, CC BY 4.0 —
+https://sketchfab.com/3d-models/bmw-m3-e46-a0cc623fe4ec4b96bc0137b152279321
+(modified: livery, wing, flares)
