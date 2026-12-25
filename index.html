@@ -1926,7 +1926,7 @@ var cpRings=[];
 })();
 
 /* ================= LIVING WORLD: traffic, birds, smoke, skid marks ================= */
-var trafficGroup=null, trafficCars=[], trafficBody=null, trafficCabin=null, trafficWheel=null, trafficTail=null, trafficHead=null;
+var trafficGroup=null, trafficCars=[], trafficBody=null, trafficCabin=null, trafficRoof=null, trafficWheel=null, trafficTail=null, trafficHead=null;
 var TRACK_LEN=curve.getLength(), SEG_LEN=TRACK_LEN/SAMPLES;
 var _tM=new THREE.Matrix4(), _tM2=new THREE.Matrix4(), _tQ=new THREE.Quaternion(), _tE=new THREE.Euler(), _tP=new THREE.Vector3(), _tS=new THREE.Vector3();
 function localM(x,y,z,rx,ry,rz,lx,ly,lz){
@@ -1935,28 +1935,59 @@ function localM(x,y,z,rx,ry,rz,lx,ly,lz){
 }
 (function buildTraffic(){
  var N=8; trafficGroup=new THREE.Group(); trafficGroup.name="traffic"; scene.add(trafficGroup);
- var bodyGeo=rbox(1.74,0.52,4.05,0.2), cabinGeo=rbox(1.5,0.44,2.02,0.2);
- var wheelGeo=new THREE.CylinderGeometry(0.32,0.32,0.2,14), lampGeo=rbox(1.36,0.09,0.06,0.025);
+ function mergeGeo(list){
+  var pos=[],nor=[];
+  list.forEach(function(g){g=g.index?g.toNonIndexed():g;
+   var p=g.attributes.position.array,n=g.attributes.normal?g.attributes.normal.array:null;
+   for(var k=0;k<p.length;k++)pos.push(p[k]);
+   if(n)for(var k2=0;k2<n.length;k2++)nor.push(n[k2]);
+  });
+  var out=new THREE.BufferGeometry();
+  out.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+  return out;
+ }
+ function profile(pts,width,bevel){
+  var sh=new THREE.Shape(); sh.moveTo(pts[0][0],pts[0][1]);
+  for(var i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);
+  sh.closePath();
+  var d=Math.max(0.02,width-2*bevel);
+  var g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,steps:1,curveSegments:1});
+  g.rotateY(-Math.PI/2); g.translate(width/2-bevel,0,0);
+  return g;
+ }
+ /* side silhouette: front is -Z, rear +Z */
+ var bodyGeo=profile([[-2.05,0.33],[-2.15,0.54],[-2.10,0.78],[-1.78,0.86],[-1.12,0.92],[0.98,0.93],[1.72,0.90],[2.10,0.82],[2.17,0.62],[2.12,0.40],[1.98,0.30],[-1.92,0.30]],1.76,0.055);
+ var cabinGeo=profile([[1.26,0.92],[0.74,1.35],[-0.38,1.38],[-1.10,0.92]],1.48,0.035);
+ var roofParts=[];
+ var roof=rbox(1.5,0.07,1.22,0.03); roof.translate(0,1.385,0.19); roofParts.push(roof);
+ for(var s2=-1;s2<=1;s2+=2){
+  var a=rbox(0.075,0.09,0.92,0.02); a.rotateX(-0.585); a.translate(s2*0.775,1.155,-0.74); roofParts.push(a);
+  var c=rbox(0.085,0.1,0.74,0.02); c.rotateX(0.742); c.translate(s2*0.765,1.15,1.0); roofParts.push(c);
+  var b=rbox(0.07,0.5,0.1,0.02); b.translate(s2*0.785,1.16,0.1); roofParts.push(b);
+ }
+ var roofGeo=mergeGeo(roofParts);
+ var lampParts=[];
+ for(var ls=-1;ls<=1;ls+=2){var lg=rbox(0.44,0.11,0.07,0.025); lg.translate(ls*0.58,0,0); lampParts.push(lg);}
+ var lampGeo=mergeGeo(lampParts);
+ var wheelGeo=new THREE.CylinderGeometry(0.34,0.34,0.24,18);
  var bodyMat=std({color:0xffffff,roughness:0.3,metalness:0.5,envMapIntensity:1.05});
  var glassMat=std({color:0x141b24,roughness:0.12,metalness:0.4,envMapIntensity:1.3});
  var tailMat=new THREE.MeshStandardMaterial({color:0x7a0f0c,emissive:0xff2a1a,emissiveIntensity:1.5,roughness:0.4});
  var headMat=new THREE.MeshStandardMaterial({color:0xfff6d8,emissive:0xffe9b0,emissiveIntensity:1.2,roughness:0.3});
  trafficBody=new THREE.InstancedMesh(bodyGeo,bodyMat,N);
  trafficCabin=new THREE.InstancedMesh(cabinGeo,glassMat,N);
+ trafficRoof=new THREE.InstancedMesh(roofGeo,bodyMat,N);
  trafficWheel=new THREE.InstancedMesh(wheelGeo,M.tire,N*4);
  trafficTail=new THREE.InstancedMesh(lampGeo,tailMat,N);
  trafficHead=new THREE.InstancedMesh(lampGeo,headMat,N);
- trafficBody.castShadow=true; trafficCabin.castShadow=true;
- trafficBody.frustumCulled=false; trafficCabin.frustumCulled=false; trafficWheel.frustumCulled=false;
- trafficTail.frustumCulled=false; trafficHead.frustumCulled=false;
- trafficWheel.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- trafficBody.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- trafficCabin.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- trafficTail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- trafficHead.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
- trafficGroup.add(trafficBody,trafficCabin,trafficWheel,trafficTail,trafficHead);
+ trafficBody.castShadow=true; trafficCabin.castShadow=true; trafficRoof.castShadow=true;
+ [trafficBody,trafficCabin,trafficRoof,trafficWheel,trafficTail,trafficHead].forEach(function(m){
+  m.frustumCulled=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ });
+ trafficGroup.add(trafficBody,trafficCabin,trafficRoof,trafficWheel,trafficTail,trafficHead);
  var cols=[0xd9dee6,0x1c2330,0x9b1f18,0x2d4f7a,0xe8d3b8,0x35584a,0xe0a52c,0x565b63];
- var shapes=[[1,1,1],[0.88,1.12,0.8],[1.04,1.28,1.02],[0.98,0.96,1.02]]; /* sedan, kei, van, coupe-ish */
+ var shapes=[[1,1,1],[0.9,1.08,0.86],[1.03,1.16,1.04],[0.97,0.94,1.0]]; /* sedan, kei, van, coupe-ish */
  var _col=new THREE.Color();
  for(var i=0;i<N;i++){
   var sh=shapes[i%shapes.length];
@@ -1967,9 +1998,10 @@ function localM(x,y,z,rx,ry,rz,lx,ly,lz){
   t.col={x:0,z:0,r:1.55,vx:0,vz:0,car:true};
   t.speed=t.base;
   colliders.push(t.col); trafficCars.push(t);
-  _col.setHex(cols[i%cols.length]); trafficBody.setColorAt(i,_col);
+  _col.setHex(cols[i%cols.length]); trafficBody.setColorAt(i,_col); trafficRoof.setColorAt(i,_col);
  }
  if(trafficBody.instanceColor)trafficBody.instanceColor.needsUpdate=true;
+ if(trafficRoof.instanceColor)trafficRoof.instanceColor.needsUpdate=true;
  updateTraffic(0.016);
 })();
 function updateTraffic(dt){
@@ -2007,17 +2039,20 @@ function updateTraffic(dt){
   /* base matrix: translate * rotateY * scale */
   _tE.set(0,h,0); _tQ.setFromEuler(_tE); _tP.set(x,0,z); _tS.set(t.sx,t.sy,t.sz);
   _tM.compose(_tP,_tQ,_tS);
-  _tM2.multiplyMatrices(_tM,localM(0,0.62,0,0,0,0)); trafficBody.setMatrixAt(i,_tM2);
-  _tM2.multiplyMatrices(_tM,localM(0,1.06,-0.12,0,0,0)); trafficCabin.setMatrixAt(i,_tM2);
-  _tM2.multiplyMatrices(_tM,localM(0,0.7,2.02,0,0,0)); trafficTail.setMatrixAt(i,_tM2);
-  _tM2.multiplyMatrices(_tM,localM(0,0.68,-2.02,0,0,0)); trafficHead.setMatrixAt(i,_tM2);
-  var wp=[[-0.8,0.33,-1.28],[0.8,0.33,-1.28],[-0.8,0.33,1.28],[0.8,0.33,1.28]];
+  _tM2.multiplyMatrices(_tM,localM(0,0,0,0,0,0)); trafficBody.setMatrixAt(i,_tM2);
+  _tM2.multiplyMatrices(_tM,localM(0,0,0,0,0,0)); trafficCabin.setMatrixAt(i,_tM2);
+  _tM2.multiplyMatrices(_tM,localM(0,0,0,0,0,0)); trafficRoof.setMatrixAt(i,_tM2);
+  _tM2.multiplyMatrices(_tM,localM(0,0.76,2.14,0,0,0)); trafficTail.setMatrixAt(i,_tM2);
+  _tM2.multiplyMatrices(_tM,localM(0,0.73,-2.11,0,0,0)); trafficHead.setMatrixAt(i,_tM2);
+  var spin=t.s*SEG_LEN/0.34;
+  var wp=[[-0.82,0.34,-1.35],[0.82,0.34,-1.35],[-0.82,0.34,1.32],[0.82,0.34,1.32]];
   for(var w=0;w<4;w++){
-   _tM2.multiplyMatrices(_tM,localM(wp[w][0],wp[w][1],wp[w][2],0,0,Math.PI/2));
+   _tM2.multiplyMatrices(_tM,localM(wp[w][0],wp[w][1],wp[w][2],spin,0,Math.PI/2));
    trafficWheel.setMatrixAt(i*4+w,_tM2);
   }
  }
  trafficBody.instanceMatrix.needsUpdate=true; trafficCabin.instanceMatrix.needsUpdate=true;
+ trafficRoof.instanceMatrix.needsUpdate=true;
  trafficTail.instanceMatrix.needsUpdate=true; trafficHead.instanceMatrix.needsUpdate=true;
  trafficWheel.instanceMatrix.needsUpdate=true;
 }
