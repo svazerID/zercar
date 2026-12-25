@@ -284,15 +284,15 @@ var PAINTS=[
  {name:"Torii Red",hex:0xbf2115,css:"#bf2115"},
  {name:"Sakura Pink",hex:0xe8a0b4,css:"#e8a0b4"},
  {name:"Indigo Night",hex:0x26305e,css:"#26305e"},
- {name:"Pearl White",hex:0xe9e4d8,css:"#e9e4d8"},
+ {name:"Silverstone Silver",hex:0xc7ccd4,css:"#c7ccd4"},
  {name:"Sumi Black",hex:0x141519,css:"#141519"},
  {name:"Sunset Orange",hex:0xd95f16,css:"#d95f16"}
 ];
 var WHEELS=["Stock","Split Spoke","Mesh","Dish","Deep Concave"];
 var S={
- screen:"start", mode:"free", paint:1, wheel:0,
+ screen:"start", mode:"free", paint:4, wheel:2,
  quality:"Medium", resScale:1, shadows:true, petals:true, reflections:true, speedFx:true,
- fov:62, camDist:9.5, camShake:true, camMode:0,
+ fov:62, camDist:6.5, camShake:true, camMode:0,
  volume:0.8, engineVol:0.7, muted:false,
  steerSens:1, gripAssist:true, invertSteer:false,
  lights:false, paused:false, started:false
@@ -1809,13 +1809,15 @@ var paintM=new THREE.MeshPhysicalMaterial({
  bumpMap:TEX.flake,bumpScale:0.05,envMapIntensity:1.35});
 TEX.flake.repeat.set(10,10);
 var glassM=new THREE.MeshPhysicalMaterial({
- color:0x27384a,roughness:0.06,metalness:0.1,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:1.55});
+ color:0x31485e,roughness:0.08,metalness:0.1,clearcoat:1,clearcoatRoughness:0.06,envMapIntensity:1.55});
 var carbonM=M.carbon,chromeM=M.chrome,darkM=M.ironBlack;
 var headM=new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0xffe2a0,emissiveIntensity:0.9,roughness:0.25,envMapIntensity:0.8});
 var drlM=new THREE.MeshStandardMaterial({color:0xeaf4ff,emissive:0xcfe6ff,emissiveIntensity:1.25,roughness:0.3});
 var tailM=new THREE.MeshStandardMaterial({color:0x7d0f08,emissive:0xd92012,emissiveIntensity:1.0,roughness:0.3,envMapIntensity:0.7});
 var lensM=glassM;
 var darkTubM=new THREE.MeshStandardMaterial({color:0x0a0b0c,roughness:1});
+var stripeM=new THREE.MeshPhysicalMaterial({color:0x1e56a8,roughness:0.32,metalness:0.08,clearcoat:0.9,clearcoatRoughness:0.16,envMapIntensity:1.3});
+var amberM=new THREE.MeshStandardMaterial({color:0xd97c1e,emissive:0x9a5208,emissiveIntensity:0.7,roughness:0.35});
 var wheelGroups=[],frontWheelPivots=[],flameL,flameR,headlightL,headlightR;
 
 var brakeTex=canvasTex(128,128,function(x,w,h){
@@ -1831,164 +1833,157 @@ brakeTex.wrapS=brakeTex.wrapT=THREE.ClampToEdgeWrapping;
 var treadMatShared=null,brakeMatShared=null,rimMatCache={};
 (function buildCar(){
  var kit=new Kit();
- /* Hayate V12: long-wheelbase GT. L 4.86 / W 2.0 / roof 1.24 / wheelbase 2.92.
-    Front faces -Z. Lofted sections carry the haunches — no add-on fender blobs. */
+ /* Hayate V12: widebody GT coupe, original procedural model.
+    L 4.86 / W 2.06 (flares) / roof 1.285 / wheelbase 2.92.
+    Long hood, upright cabin, short trunk, straight shoulder line,
+    blue livery stripes, big GT wing. Front faces -Z. */
+ var BODY_PROFILE=[[0,0],[0.62,0],[0.86,0.03],[0.97,0.12],[1,0.3],[0.995,0.5],
+  [0.965,0.7],[0.9,0.86],[0.76,0.96],[0.5,1],[0,1]];
+ var CABIN_PROFILE=[[0,0],[0.7,0],[0.95,0.05],[1,0.22],[0.97,0.45],
+  [0.88,0.7],[0.72,0.88],[0.45,0.98],[0,1]];
  var bodyGeo=loftGeo([
-  {z:-2.43,w:0.58,y0:0.36,y1:0.6},
-  {z:-2.36,w:0.8,y0:0.26,y1:0.66},
-  {z:-2.18,w:0.92,y0:0.2,y1:0.72},
-  {z:-1.92,w:0.97,y0:0.17,y1:0.78},
-  {z:-1.62,w:0.985,y0:0.16,y1:0.83},
-  {z:-1.3,w:0.955,y0:0.16,y1:0.855},
-  {z:-0.85,w:0.925,y0:0.16,y1:0.87},
-  {z:-0.3,w:0.915,y0:0.16,y1:0.875},
-  {z:0.3,w:0.93,y0:0.16,y1:0.885},
-  {z:0.85,w:0.965,y0:0.16,y1:0.9},
-  {z:1.3,w:0.995,y0:0.16,y1:0.905},
-  {z:1.62,w:1.0,y0:0.17,y1:0.9},
-  {z:1.98,w:0.975,y0:0.2,y1:0.895},
-  {z:2.28,w:0.92,y0:0.28,y1:0.875},
-  {z:2.43,w:0.82,y0:0.42,y1:0.83}
- ]);
+  {z:-2.43,w:0.62,y0:0.34,y1:0.58},
+  {z:-2.34,w:0.85,y0:0.24,y1:0.64},
+  {z:-2.15,w:0.94,y0:0.18,y1:0.7},
+  {z:-1.9,w:0.98,y0:0.15,y1:0.76},
+  {z:-1.6,w:0.99,y0:0.14,y1:0.8},
+  {z:-1.25,w:0.965,y0:0.14,y1:0.825},
+  {z:-0.85,w:0.94,y0:0.14,y1:0.845},
+  {z:-0.35,w:0.925,y0:0.14,y1:0.855},
+  {z:0.25,w:0.93,y0:0.14,y1:0.865},
+  {z:0.8,w:0.965,y0:0.14,y1:0.88},
+  {z:1.3,w:1.0,y0:0.14,y1:0.895},
+  {z:1.62,w:1.005,y0:0.15,y1:0.9},
+  {z:1.98,w:0.985,y0:0.18,y1:0.895},
+  {z:2.28,w:0.94,y0:0.26,y1:0.88},
+  {z:2.43,w:0.86,y0:0.4,y1:0.845}
+ ],BODY_PROFILE);
  kit.add(paintM,bodyGeo,0,0,0);
- /* glasshouse: low fastback teardrop, long raked windshield */
+ /* glasshouse: upright coupe cabin, steep rear glass to a short trunk */
  var cabinGeo=loftGeo([
-  {z:-1.28,w:0.3,y0:0.84,y1:0.9},
-  {z:-1.02,w:0.58,y0:0.83,y1:1.06},
-  {z:-0.66,w:0.685,y0:0.83,y1:1.19},
-  {z:-0.22,w:0.715,y0:0.83,y1:1.245},
-  {z:0.28,w:0.71,y0:0.83,y1:1.24},
-  {z:0.74,w:0.675,y0:0.83,y1:1.2},
-  {z:1.14,w:0.6,y0:0.84,y1:1.12},
-  {z:1.52,w:0.46,y0:0.86,y1:1.02},
-  {z:1.82,w:0.28,y0:0.88,y1:0.95}
- ]);
+  {z:-0.8,w:0.32,y0:0.83,y1:0.88},
+  {z:-0.57,w:0.59,y0:0.83,y1:1.04},
+  {z:-0.29,w:0.7,y0:0.83,y1:1.2},
+  {z:0.08,w:0.73,y0:0.83,y1:1.28},
+  {z:0.5,w:0.72,y0:0.83,y1:1.285},
+  {z:0.88,w:0.69,y0:0.84,y1:1.25},
+  {z:1.2,w:0.62,y0:0.85,y1:1.16},
+  {z:1.48,w:0.5,y0:0.87,y1:1.04},
+  {z:1.7,w:0.34,y0:0.89,y1:0.96}
+ ],CABIN_PROFILE);
  kit.add(glassM,cabinGeo,0,0,0);
- /* painted roof skin following the crown */
+ /* painted roof panel */
  var roofGeo=loftGeo([
-  {z:-0.62,w:0.46,y0:1.16,y1:1.205},
-  {z:-0.2,w:0.5,y0:1.215,y1:1.255},
-  {z:0.3,w:0.495,y0:1.21,y1:1.25},
-  {z:0.72,w:0.45,y0:1.17,y1:1.21}
- ]);
+  {z:-0.24,w:0.47,y0:1.15,y1:1.205},
+  {z:0.08,w:0.52,y0:1.23,y1:1.285},
+  {z:0.5,w:0.515,y0:1.235,y1:1.29},
+  {z:0.86,w:0.47,y0:1.2,y1:1.255}
+ ],CABIN_PROFILE);
  kit.add(paintM,roofGeo,0,0,0);
- /* shark-fin antenna */
- var finShape=new THREE.Shape();
- finShape.moveTo(-0.2,0);finShape.quadraticCurveTo(0.02,0.17,0.22,0.02);finShape.lineTo(-0.2,0);
- kit.add(paintM,new THREE.ExtrudeGeometry(finShape,{depth:0.04,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.012,bevelSegments:1}),
-  -0.02,1.2,0.8,0,Math.PI/2,0);
- /* hood louvers, flush with the panel */
- [-0.46,0.46].forEach(function(vx){
-  for(var lv=0;lv<3;lv++)
-   kit.add(carbonM,new THREE.BoxGeometry(0.3,0.018,0.075),vx,0.838+lv*0.012,-1.82+lv*0.16,-0.3,0,0);
+ /* blue livery stripes: twin stripes over hood, roof and trunk */
+ [-0.16,0.16].forEach(function(sx){
+  kit.add(stripeM,rbox(0.22,0.016,0.46,0.006),sx,0.688,-2.1,-0.24,0,0);
+  kit.add(stripeM,rbox(0.22,0.016,0.72,0.006),sx,0.792,-1.56,-0.1,0,0);
+  kit.add(stripeM,rbox(0.22,0.016,0.46,0.006),sx,0.84,-1.02,-0.04,0,0);
+  kit.add(stripeM,rbox(0.22,0.016,1.06,0.006),sx,1.292,0.31);
+  kit.add(stripeM,rbox(0.22,0.016,0.74,0.006),sx,0.902,2.04);
  });
- /* front fascia: splitter, three-piece intake, corner ducts */
- kit.add(carbonM,rbox(1.78,0.07,0.38,0.03),0,0.145,-2.31);
- kit.add(M.grille,rbox(0.8,0.24,0.08,0.035),0,0.39,-2.435,0.14,0,0);
- kit.add(chromeM,new THREE.BoxGeometry(0.84,0.03,0.035),0,0.53,-2.44,0.14,0,0);
+ /* hood vents: louvered panels either side of the stripes */
  [-1,1].forEach(function(sd){
-  kit.add(M.grille,rbox(0.44,0.22,0.08,0.035),sd*0.56,0.38,-2.4,0.12,-sd*0.52,0);
-  kit.add(carbonM,rbox(0.3,0.26,0.34,0.05),sd*0.79,0.36,-2.26,0,-sd*0.24,0);
-  kit.add(M.grille,rbox(0.24,0.18,0.06,0.03),sd*0.83,0.37,-2.4,0.08,-sd*0.3,0);
+  kit.add(carbonM,rbox(0.36,0.02,0.54,0.01),sd*0.47,0.802,-1.58,-0.1,0,0);
+  for(var lv=0;lv<4;lv++)
+   kit.add(darkM,new THREE.BoxGeometry(0.3,0.016,0.05),sd*0.47,0.812+lv*0.008,-1.76+lv*0.12,-0.45,0,0);
  });
- /* headlights: slim swept housings, twin projectors, LED blade */
+ /* front fascia: deep splitter with end fences, twin grille, big intake */
+ kit.add(carbonM,rbox(1.86,0.07,0.44,0.025),0,0.115,-2.34);
  [-1,1].forEach(function(sd){
-  var yaw=-sd*0.4;
-  kit.add(darkM,rbox(0.54,0.13,0.36,0.05),sd*0.6,0.665,-2.24,0.07,yaw,0);
-  kit.add(lensM,rbox(0.52,0.11,0.07,0.04),sd*0.635,0.67,-2.4,0.07,yaw,0);
-  [-0.12,0.12].forEach(function(off){
-   var px=sd*0.635+off*Math.cos(yaw),pz=-2.415+Math.abs(off)*0.34;
-   kit.add(chromeM,new THREE.CylinderGeometry(0.045,0.052,0.08,16),px,0.67,pz,Math.PI/2-0.07,yaw,0);
-   kit.add(headM,new THREE.CircleGeometry(0.033,16),px,0.67,pz-0.043,0,yaw+Math.PI,0);
+  kit.add(carbonM,new THREE.BoxGeometry(0.035,0.17,0.4),sd*0.9,0.19,-2.32,0,-sd*0.1,0);
+  kit.add(chromeM,rbox(0.34,0.24,0.05,0.06),sd*0.2,0.56,-2.415,0.1,0,0);
+  kit.add(M.grille,rbox(0.28,0.19,0.06,0.05),sd*0.2,0.56,-2.43,0.1,0,0);
+ });
+ kit.add(M.grille,rbox(1.18,0.27,0.09,0.045),0,0.33,-2.42,0.1,0,0);
+ [-1,1].forEach(function(sd){
+  kit.add(M.grille,rbox(0.42,0.22,0.09,0.045),sd*0.72,0.34,-2.37,0.08,-sd*0.45,0);
+ });
+ /* headlights: rectangular housings, twin round projectors, amber corner */
+ [-1,1].forEach(function(sd){
+  var yaw=-sd*0.3;
+  kit.add(darkM,rbox(0.54,0.15,0.34,0.05),sd*0.64,0.65,-2.24,0.05,yaw,0);
+  kit.add(lensM,rbox(0.52,0.13,0.06,0.04),sd*0.67,0.65,-2.4,0.05,yaw,0);
+  [-0.12,0.1].forEach(function(off){
+   var px=sd*0.67+off*Math.cos(yaw),pz=-2.415+Math.abs(off)*0.3;
+   kit.add(chromeM,new THREE.CylinderGeometry(0.052,0.06,0.08,18),px,0.65,pz,Math.PI/2-0.05,yaw,0);
+   kit.add(headM,new THREE.CircleGeometry(0.04,18),px,0.65,pz-0.043,0,yaw+Math.PI,0);
   });
-  kit.add(drlM,new THREE.BoxGeometry(0.48,0.028,0.025),sd*0.64,0.725,-2.415,0.07,yaw,0);
+  kit.add(amberM,new THREE.BoxGeometry(0.09,0.1,0.04),sd*0.88,0.65,-2.34,0.05,yaw,0);
+  kit.add(drlM,new THREE.BoxGeometry(0.46,0.026,0.025),sd*0.68,0.715,-2.405,0.05,yaw,0);
  });
- /* nose badge + tow hook */
- kit.add(chromeM,new THREE.CylinderGeometry(0.06,0.06,0.028,20),0,0.72,-2.37,Math.PI/2-0.4,0,0);
- kit.add(M.redCaliper,new THREE.CylinderGeometry(0.036,0.036,0.032,16),0,0.72,-2.38,Math.PI/2-0.4,0,0);
- kit.add(M.redCaliper,new THREE.TorusGeometry(0.045,0.014,8,18),-0.44,0.27,-2.46,0.2,0,0);
- /* sides: beltline chrome, B-pillar, door seams/handle, intake, skirt, mirrors */
+ /* sides: window trim, B-pillar, door seams/handle, fender vent, skirt,
+    mirrors, widebody arch flares */
  [-1,1].forEach(function(sd){
-  kit.add(chromeM,rbox(0.028,0.032,2.35,0.012),sd*0.71,0.885,0.22,0.015,0,0);
-  kit.add(darkM,new THREE.BoxGeometry(0.022,0.36,0.07),sd*0.7,1.05,0.44,0,0,sd*0.1);
-  kit.add(darkM,new THREE.BoxGeometry(0.018,0.56,0.022),sd*0.9,0.6,-0.6,0,0,sd*0.07);
-  kit.add(darkM,new THREE.BoxGeometry(0.018,0.54,0.022),sd*0.915,0.6,0.56,0,0,sd*0.05);
-  kit.add(chromeM,rbox(0.03,0.035,0.3,0.014),sd*0.905,0.8,0.34);
-  kit.add(drlM,new THREE.BoxGeometry(0.025,0.04,0.14),sd*0.955,0.72,-1.02);
-  kit.add(carbonM,rbox(0.06,0.22,0.54,0.035),sd*0.935,0.64,0.82,0,0,sd*0.05);
-  kit.add(M.grille,rbox(0.04,0.15,0.42,0.025),sd*0.955,0.64,0.84,0,0,sd*0.05);
-  kit.add(carbonM,rbox(0.12,0.13,1.95,0.045),sd*0.88,0.185,-0.02);
-  /* mirror on a slim stalk */
-  kit.add(carbonM,new THREE.BoxGeometry(0.34,0.045,0.06),sd*0.86,1.0,-0.7,0,0,sd*0.16);
-  kit.add(paintM,rbox(0.1,0.14,0.26,0.045),sd*1.03,1.04,-0.7);
-  kit.add(glassM,new THREE.BoxGeometry(0.028,0.13,0.25),sd*1.035,1.04,-0.56);
-  /* wheel arch: dark tub disc proud of the panel + painted lip, tight to tire */
+  kit.add(darkM,rbox(0.026,0.03,1.9,0.012),sd*0.735,0.87,0.14,0.01,0,0);
+  kit.add(darkM,new THREE.BoxGeometry(0.022,0.35,0.07),sd*0.7,1.05,0.58,0,0,sd*0.1);
+  kit.add(darkM,new THREE.BoxGeometry(0.016,0.54,0.02),sd*0.92,0.58,-0.5,0,0,sd*0.06);
+  kit.add(darkM,new THREE.BoxGeometry(0.016,0.54,0.02),sd*0.935,0.58,0.66,0,0,sd*0.04);
+  kit.add(chromeM,rbox(0.028,0.032,0.26,0.014),sd*0.93,0.8,0.44);
+  kit.add(carbonM,rbox(0.045,0.11,0.3,0.03),sd*0.965,0.66,-0.98,0,0,sd*0.04);
+  kit.add(drlM,new THREE.BoxGeometry(0.022,0.035,0.12),sd*0.985,0.56,-1.0);
+  kit.add(carbonM,rbox(0.15,0.15,1.9,0.045),sd*0.93,0.16,0);
+  kit.add(carbonM,new THREE.BoxGeometry(0.26,0.04,0.055),sd*0.85,0.95,-0.54,0,0,sd*0.12);
+  kit.add(paintM,rbox(0.22,0.115,0.15,0.045),sd*0.99,1.0,-0.54);
+  kit.add(glassM,new THREE.BoxGeometry(0.19,0.095,0.02),sd*0.99,1.0,-0.46);
   [-1.46,1.46].forEach(function(wz){
-   kit.add(darkTubM,new THREE.CircleGeometry(0.44,36),sd*0.99,0.355,wz,0,sd>0?Math.PI/2:-Math.PI/2,0);
-   kit.add(paintM,new THREE.TorusGeometry(0.44,0.03,10,36,Math.PI),sd*1.0,0.355,wz,0,Math.PI/2,0);
+   kit.add(darkTubM,new THREE.CircleGeometry(0.43,36),sd*0.97,0.355,wz,0,sd>0?Math.PI/2:-Math.PI/2,0);
+   kit.add(paintM,new THREE.TorusGeometry(0.43,0.052,12,40,Math.PI),sd*0.985,0.355,wz,0,Math.PI/2,0,1,1,1.55);
   });
  });
- /* shoulder crease + fender crests: continuous highlight lines along the flank */
+ /* wipers at the windshield base */
+ [-0.26,0.26].forEach(function(wx){
+  kit.add(darkM,new THREE.BoxGeometry(0.028,0.015,0.52),wx,0.93,-0.68,0.55,wx<0?0.2:-0.2,0);
+ });
+ /* rear: wide lamp clusters, plate, diffuser, twin oval exhausts */
+ kit.add(darkM,rbox(1.6,0.2,0.08,0.04),0,0.72,2.425);
  [-1,1].forEach(function(sd){
-  var creasePts=[[-1.78,0.7,0.955],[-1.1,0.755,0.925],[-0.35,0.775,0.905],
-   [0.4,0.79,0.92],[1.05,0.805,0.965],[1.62,0.8,0.985],[2.15,0.77,0.94]].map(function(q){
-   return new THREE.Vector3(sd*q[2],q[1],q[0]);});
-  tubeAlong(creasePts,0.016,paintM,car,40);
-  var crestPts=[[-2.05,0.76,0.9],[-1.46,0.83,0.95],[-0.9,0.845,0.9]].map(function(q){
-   return new THREE.Vector3(sd*q[2],q[1],q[0]);});
-  tubeAlong(crestPts,0.014,paintM,car,24);
-  var haunchPts=[[0.75,0.86,0.93],[1.46,0.885,0.97],[2.1,0.85,0.92]].map(function(q){
-   return new THREE.Vector3(sd*q[2],q[1],q[0]);});
-  tubeAlong(haunchPts,0.015,paintM,car,24);
+  kit.add(tailM,rbox(0.52,0.12,0.05,0.025),sd*0.54,0.74,2.47);
+  kit.add(drlM,new THREE.BoxGeometry(0.48,0.035,0.03),sd*0.54,0.665,2.47);
+  kit.add(tailM,new THREE.BoxGeometry(0.18,0.045,0.03),sd*0.72,0.44,2.44);
  });
- /* wipers resting at the windshield base */
- [-0.27,0.27].forEach(function(wx){
-  kit.add(darkM,new THREE.BoxGeometry(0.03,0.016,0.56),wx,0.955,-1.1,0.5,wx<0?0.22:-0.22,0);
- });
- /* rear: ducktail, full-width LED bar, plate, diffuser, titanium exhausts */
- kit.add(paintM,rbox(1.52,0.05,0.24,0.02),0,0.9,2.33,-0.16,0,0);
- kit.add(darkM,rbox(1.64,0.17,0.11,0.045),0,0.76,2.42);
- for(var seg=0;seg<9;seg++)
-  kit.add(tailM,new THREE.BoxGeometry(0.15,0.075,0.045),-0.68+seg*0.17,0.77,2.48);
- kit.add(chromeM,new THREE.BoxGeometry(0.3,0.045,0.035),0,0.645,2.46);
+ kit.add(chromeM,new THREE.BoxGeometry(0.34,0.04,0.03),0,0.64,2.45);
  var plateM=std({map:TEX.plate,roughness:0.5,envMapIntensity:0.5});
- kit.add(plateM,new THREE.BoxGeometry(0.58,0.29,0.028),0,0.53,2.455);
- [-0.74,0.74].forEach(function(rx){
-  kit.add(tailM,new THREE.BoxGeometry(0.2,0.05,0.035),rx,0.46,2.45);
+ kit.add(plateM,new THREE.BoxGeometry(0.46,0.23,0.026),0,0.51,2.45);
+ kit.add(carbonM,rbox(1.54,0.23,0.27,0.05),0,0.26,2.34);
+ for(var fin=0;fin<4;fin++)
+  kit.add(carbonM,new THREE.BoxGeometry(0.035,0.17,0.3),-0.36+fin*0.24,0.22,2.4,0.12,0,0);
+ [-0.52,0.52].forEach(function(ex){
+  kit.add(M.titanium,new THREE.CylinderGeometry(0.055,0.062,0.24,18),ex,0.3,2.43,Math.PI/2,0,0,1.55,1,1);
+  kit.add(darkM,new THREE.CircleGeometry(0.046,18),ex,0.3,2.555,0,0,0,1.55,1,1);
  });
- kit.add(carbonM,rbox(1.72,0.3,0.32,0.055),0,0.3,2.35);
- for(var fin=0;fin<5;fin++)
-  kit.add(carbonM,new THREE.BoxGeometry(0.04,0.26,0.38),-0.5+fin*0.25,0.27,2.42,0.14,0,0);
- [-0.58,-0.4,0.4,0.58].forEach(function(ex){
-  kit.add(M.titanium,new THREE.CylinderGeometry(0.062,0.072,0.26,18),ex,0.32,2.44,Math.PI/2,0,0);
-  kit.add(darkM,new THREE.CircleGeometry(0.05,18),ex,0.32,2.575,0,0,0);
- });
- /* modest GT wing below roof height: airfoil, endplates, swan-neck uprights */
+ /* big GT wing: airfoil blade, blue endplates, twin uprights on the trunk */
  var wingShape=new THREE.Shape();
- wingShape.moveTo(-0.21,0);
- wingShape.quadraticCurveTo(-0.04,0.075,0.2,0.038);
- wingShape.quadraticCurveTo(0.23,0.0,0.2,-0.018);
- wingShape.quadraticCurveTo(-0.04,-0.038,-0.21,0);
- var wingGeo=new THREE.ExtrudeGeometry(wingShape,{depth:1.56,bevelEnabled:true,bevelThickness:0.016,bevelSize:0.016,bevelSegments:2});
- wingGeo.rotateY(Math.PI/2);wingGeo.translate(-0.78,0,0);
- kit.add(carbonM,wingGeo,0,1.17,2.2,-0.12,0,0);
- [-0.8,0.8].forEach(function(ex){
-  kit.add(paintM,rbox(0.04,0.21,0.4,0.018),ex,1.14,2.2,-0.1,0,0);
+ wingShape.moveTo(-0.23,0);
+ wingShape.quadraticCurveTo(-0.05,0.085,0.22,0.042);
+ wingShape.quadraticCurveTo(0.25,0.0,0.22,-0.02);
+ wingShape.quadraticCurveTo(-0.05,-0.042,-0.23,0);
+ var wingGeo=new THREE.ExtrudeGeometry(wingShape,{depth:1.62,bevelEnabled:true,bevelThickness:0.016,bevelSize:0.016,bevelSegments:2});
+ wingGeo.rotateY(Math.PI/2);wingGeo.translate(-0.81,0,0);
+ kit.add(carbonM,wingGeo,0,1.24,2.26,-0.13,0,0);
+ [-0.84,0.84].forEach(function(ex){
+  kit.add(stripeM,rbox(0.04,0.27,0.52,0.02),ex,1.21,2.26,-0.1,0,0);
  });
- [-0.3,0.3].forEach(function(ux){
-  kit.add(carbonM,new THREE.BoxGeometry(0.06,0.4,0.14),ux,1.0,2.08,-0.4,0,0);
+ [-0.32,0.32].forEach(function(ux){
+  kit.add(carbonM,new THREE.BoxGeometry(0.065,0.42,0.15),ux,1.06,2.14,-0.35,0,0);
  });
  /* underbody shadow pan */
- kit.add(darkM,new THREE.BoxGeometry(1.66,0.1,4.35),0,0.12,0);
+ kit.add(darkM,new THREE.BoxGeometry(1.64,0.1,4.3),0,0.11,0);
  kit.build(car,true,true);
 
  /* nitro flames */
  var flameM=new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:0.85});
  function flame(fx){
   var f=new THREE.Mesh(new THREE.ConeGeometry(0.11,1.1,12),flameM);
-  f.position.set(fx,0.32,2.98);f.rotation.x=Math.PI/2;f.visible=false;car.add(f);return f;
+  f.position.set(fx,0.3,2.98);f.rotation.x=Math.PI/2;f.visible=false;car.add(f);return f;
  }
- flameL=flame(-0.49);flameR=flame(0.49);
+ flameL=flame(-0.52);flameR=flame(0.52);
  /* headlight beams */
  function beam(bx){
   var sp=new THREE.SpotLight(0xffe9b8,0,58,0.46,0.55,1.2);
@@ -2060,8 +2055,8 @@ function buildWheels(){
  wheelGroups.forEach(function(w){if(w.pivot.parent)w.pivot.parent.remove(w.pivot);});
  wheelGroups=[];frontWheelPivots=[];
  /* x, z, front?, widthScale, rimFaceOffset — tire R 0.355, outer face ~1.01 */
- var positions=[[-0.865,-1.46,true,1,0.145],[0.865,-1.46,true,1,0.145],
-                [-0.85,1.46,false,1.14,0.135],[0.85,1.46,false,1.14,0.135]];
+ var positions=[[-0.88,-1.46,true,1.1,0.15],[0.88,-1.46,true,1.1,0.15],
+                [-0.87,1.46,false,1.28,0.145],[0.87,1.46,false,1.28,0.145]];
  var tireProfile=[
   [0.205,-0.13],[0.27,-0.145],[0.325,-0.118],[0.35,-0.06],[0.355,0],
   [0.35,0.06],[0.325,0.118],[0.27,0.145],[0.205,0.13]
@@ -2099,7 +2094,11 @@ function buildWheels(){
   if(p[2])frontWheelPivots.push(pivot);
  });
 }
-function applyPaint(){paintM.color.setHex(PAINTS[S.paint].hex);}
+function applyPaint(){
+ paintM.color.setHex(PAINTS[S.paint].hex);
+ /* blue livery stripes stay readable on dark paints */
+ stripeM.color.setHex(S.paint===3||S.paint===5?0x7fb2ff:0x1e56a8);
+}
 function applyLights(){
  var on=S.lights;
  headlightL.visible=headlightR.visible=on;
@@ -2492,7 +2491,7 @@ function settingsRows(){
  ];
  if(setTab==="Camera")return [
   rowRange("Field of View","Lebar pandangan kamera.",S.fov,50,80,1,function(v){S.fov=v;camera.fov=v;camera.updateProjectionMatrix();}),
-  rowRange("Chase Distance","Jarak kamera chase dari mobil.",S.camDist,7,14,0.5,function(v){S.camDist=v;}),
+  rowRange("Chase Distance","Jarak kamera chase dari mobil.",S.camDist,4.5,11,0.5,function(v){S.camDist=v;}),
   rowSwitch("Camera Shake","Guncangan kamera saat tabrakan & off-road.",S.camShake,function(v){S.camShake=v;}),
   rowSelect("Camera Mode","Juga bisa diganti dengan tombol C / ikon kamera.",S.camMode,
    [{v:0,t:"Chase"},{v:1,t:"Hood"},{v:2,t:"Orbit"}],
@@ -2600,11 +2599,19 @@ function cycleCamera(){
  S.camMode=(S.camMode+1)%3; clickSnd();
  toast(["KAMERA: CHASE","KAMERA: HOOD","KAMERA: ORBIT"][S.camMode],1.1);
 }
+function chaseBackTarget(){
+ /* user setting is the base; portrait gets a small allowance for the
+    narrow horizontal view, speed only a capped nudge (never a zoom-out) */
+ var portrait=Math.max(0,Math.min(0.7,1.15-camera.aspect))*1.3;
+ var pull=Math.min(0.7,Math.abs(G.speed)*0.012);
+ return S.camDist+portrait+pull;
+}
 function snapCamera(){
  var fwd=new THREE.Vector3(-Math.sin(G.heading),0,-Math.cos(G.heading));
- var back=S.camDist+(camera.aspect<1?2.2:0);
- camPos.copy(G.pos).addScaledVector(fwd,-back).add(new THREE.Vector3(0,3.4,0));
- camTarget.copy(G.pos).addScaledVector(fwd,7).add(new THREE.Vector3(0,1.1,0));
+ camYaw=G.heading; camBack=chaseBackTarget(); camHeight=2.45; camAhead=5.5;
+ camPos.copy(G.pos).addScaledVector(fwd,-camBack).add(new THREE.Vector3(0,camHeight,0));
+ camTarget.copy(G.pos).addScaledVector(fwd,camAhead).add(new THREE.Vector3(0,1,0));
+ prevCarPos.copy(G.pos);
 }
 function resetToRoad(){
  var near=nearestSample(G.pos);
@@ -2636,8 +2643,25 @@ window.addEventListener("pointerup",function(){dragState=null;});
 /* ================= CAMERA ================= */
 var camPos=new THREE.Vector3(G.pos.x+7.5,3.2,G.pos.z+9.5);
 var camTarget=new THREE.Vector3(G.pos.x,0.9,G.pos.z);
+/* chase state: smoothed yaw/distance only. The camera is carried by the
+   car's own movement each frame, so speed can never stretch the gap
+   (the old position lerp lagged ~v/4.2 metres behind at full gas). */
+var camYaw=0, camBack=7.4, camHeight=2.45, camAhead=5.5;
+var prevCarPos=G.pos.clone();
+function damp(cur,target,k,dt){return cur+(target-cur)*(1-Math.exp(-k*dt));}
+function angleDiff(a,b){
+ var d=(a-b)%(Math.PI*2);
+ if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2;
+ return d;
+}
 function updateCamera(dt,t){
  var desired=new THREE.Vector3(), look=new THREE.Vector3();
+ /* carry camera + look target with the car (play only, teleport-guarded) */
+ var carDelta=new THREE.Vector3().subVectors(G.pos,prevCarPos);
+ if(S.screen==="play"&&carDelta.lengthSq()<25){
+  camPos.add(carDelta); camTarget.add(carDelta);
+ }
+ prevCarPos.copy(G.pos);
  if(S.screen==="start"||S.screen==="menu"){
   G.menuAngle+=dt*0.14;
   var a=G.menuAngle;
@@ -2657,16 +2681,32 @@ function updateCamera(dt,t){
    desired.copy(G.pos).addScaledVector(fwd,1.45).add(new THREE.Vector3(0,1.14,0));
    look.copy(G.pos).addScaledVector(fwd,30).add(new THREE.Vector3(0,0.45,0));
    camPos.copy(desired);
+   camYaw=G.heading;
   }else if(S.camMode===2){ /* orbit follow */
    var oa=t*0.35;
-   desired.set(G.pos.x+Math.sin(oa)*13,5.2,G.pos.z+Math.cos(oa)*13);
+   desired.set(G.pos.x+Math.sin(oa)*10.5,4.4,G.pos.z+Math.cos(oa)*10.5);
    look.copy(G.pos).add(new THREE.Vector3(0,0.9,0));
-   camPos.lerp(desired,Math.min(1,dt*2.5));
-  }else{ /* chase */
-   var back=S.camDist+(camera.aspect<1?2.2:0)+Math.abs(G.speed)*0.05;
-   desired.copy(G.pos).addScaledVector(fwd,-back).add(new THREE.Vector3(0,3.4+Math.abs(G.speed)*0.012,0));
-   look.copy(G.pos).addScaledVector(fwd,7).add(new THREE.Vector3(0,1.1,0));
-   camPos.lerp(desired,Math.min(1,dt*(Math.abs(G.speed)>2?4.2:2.4)));
+   camPos.lerp(desired,1-Math.exp(-6*dt));
+   camYaw=G.heading;
+  }else{ /* chase: close, low, distance held at any speed */
+   var spd=Math.abs(G.speed);
+   /* yaw target: heading, blended toward travel direction while sliding
+      so the road stays in frame and the car angle stays readable */
+   var yawTarget=G.heading;
+   var velSpd=Math.hypot(G.vel.x,G.vel.z);
+   if(velSpd>8&&G.slip>0.08){
+    var velYaw=Math.atan2(-G.vel.x,-G.vel.z);
+    yawTarget=G.heading+Math.max(-0.5,Math.min(0.5,angleDiff(velYaw,G.heading)))*0.4;
+   }
+   var yawK=G.drifting?2.6:Math.max(3.2,6-spd*0.03);
+   camYaw+=angleDiff(yawTarget,camYaw)*(1-Math.exp(-yawK*dt));
+   camBack=damp(camBack,chaseBackTarget(),3,dt);
+   camHeight=damp(camHeight,2.45+Math.min(0.25,spd*0.004),3,dt);
+   camAhead=damp(camAhead,5.5+Math.min(2.5,spd*0.045),3,dt);
+   var cf=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+   desired.copy(G.pos).addScaledVector(cf,-camBack).add(new THREE.Vector3(0,camHeight,0));
+   look.copy(G.pos).addScaledVector(cf,camAhead).add(new THREE.Vector3(0,1,0));
+   camPos.lerp(desired,1-Math.exp(-10*dt));
   }
  }
  if(camPos.y<0.7)camPos.y=0.7;
@@ -2679,12 +2719,14 @@ function updateCamera(dt,t){
  if(S.camShake&&S.screen==="play"&&G.offroad&&Math.abs(G.speed)>8){
   camera.position.y+=Math.sin(t*42)*0.045;
  }
- camTarget.lerp(look,Math.min(1,dt*7+0.25));
+ camTarget.lerp(look,1-Math.exp(-12*dt));
  camera.lookAt(camTarget);
- /* FOV punch with nitro */
- var targetFov=S.fov+(G.nitroOn?9:0)+Math.min(6,Math.abs(G.speed)*0.06);
- if(Math.abs(camera.fov-targetFov)>0.05){
-  camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*5);
+ /* gentle FOV widening only: speed feel without shrinking the car.
+    Nitro adds just 3 degrees on top of the user's own FOV setting. */
+ var targetFov=S.fov+(S.screen==="play"
+  ?(G.nitroOn?3:0)+Math.min(2,Math.abs(G.speed)*0.02):0);
+ if(Math.abs(camera.fov-targetFov)>0.02){
+  camera.fov=damp(camera.fov,targetFov,3,dt);
   camera.updateProjectionMatrix();
  }
  /* sun shadow follows car */
